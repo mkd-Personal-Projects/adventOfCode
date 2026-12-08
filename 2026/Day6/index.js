@@ -90,27 +90,43 @@ const fillGridOuterRow = (lookup, grid, cornerNode, y) => {
   return grid;
 };
 
-const validNodesToSearch = (lookup, node, sideNodes) => {
-  return lookup[node].filter((node) => !sideNodes.includes(node));
+const findNewRowStartingPoint = (lookup, grid, y) => {
+  const previousRow = grid[y - 1][0];
+
+  return lookup[previousRow].filter((a) => !grid.flat().includes(a))[0];
 };
 
-const findRouteToTheCenter = (lookup, start, limit, sideNodes) => {
-  let nodesSearched = [];
-  let nodesToSearch = validNodesToSearch(lookup, start, sideNodes);
+const fillNextRow = (lookup, grid, y) => {
+  const startingNode = findNewRowStartingPoint(lookup, grid, y);
 
-  while (nodesToSearch.length !== 0) {
-    const newValidNodes = [];
-    for (const node of nodesToSearch) {
-      newValidNodes.push(...validNodesToSearch(lookup, node, sideNodes));
-    }
+  grid[y][0] = startingNode;
 
-    nodesSearched = nodesToSearch;
-    nodesToSearch = newValidNodes.filter(
-      (node) => !nodesSearched.includes(node),
-    );
+  const traversedNodes = [startingNode];
+
+  for (let x = 1; x < grid[y].length; x++) {
+    const prevNode = grid[y][x - 1];
+
+    const connectedPrevNodes = lookup[prevNode];
+
+    const aboveNode = grid[y - 1][x];
+    const connectedAboveNodes = lookup[aboveNode];
+
+    const validNode = connectedPrevNodes
+      .filter((node) => connectedAboveNodes.includes(node))
+      .filter((node) => !grid[y - 1].includes(node))[0];
+
+    traversedNodes.push(validNode);
+    grid[y][x] = validNode;
   }
 
-  return nodesSearched;
+  return grid;
+};
+
+const findGridCenter = (grid) => {
+  const centerY = Math.floor(grid.length / 2);
+  const centerX = Math.floor(grid[0].length / 2);
+
+  return grid[centerY][centerX];
 };
 
 const getQ1Answer = (data) => {
@@ -119,30 +135,46 @@ const getQ1Answer = (data) => {
   const lookup = getNodeConnectionLookup(lines);
   fillMissingLookupConnections(lookup);
 
-  const cornerNodes = getCorners(lookup);
+  const cornerNode = getCorners(lookup)[0];
   const sideNodes = getSides(lookup);
 
   const grid = generateGrid(sideNodes.length / 4 + 2);
 
-  for (let i = 0; i < cornerNodes.length; i++) {
-    fillGridOuterRow(lookup, grid, cornerNodes[i], i);
+  fillGridOuterRow(lookup, grid, cornerNode, 0);
+
+  for (let x = 1; x < grid.length; x++) {
+    fillNextRow(lookup, grid, x);
   }
 
-  const middleNode = Math.round(grid[0].length / 2);
-
-  console.log(
-    findRouteToTheCenter(
-      lookup,
-      grid[0][middleNode],
-      sideNodes.length / 4 + 2,
-      sideNodes,
-    ),
-  );
-
-  console.log(grid[0][middleNode], grid[1][middleNode]);
+  return { center: findGridCenter(grid), grid };
 };
 
-const getQ2Answer = (data) => {};
+const findNode = (grid, node) => {
+  for (let y = 0; y < grid.length; y++) {
+    for (let x = 0; x < grid[y].length; x++) {
+      const currNode = grid[y][x];
+
+      if (currNode == node) {
+        return { node, x, y };
+      }
+    }
+  }
+
+  return { node, x: -1, y: -1 };
+};
+
+const getQ2Answer = (data) => {
+  const { grid } = getQ1Answer(data);
+
+  grid.reverse();
+  // grid.forEach((row) => row.reverse());
+  // console.log(grid, grid.length, grid[0].length);
+
+  console.log(findNode(grid, 1)); //    { node: 1, x: 27, y: 4 }
+  console.log(findNode(grid, 2)); //    { node: 2, x: 9, y: 33 }
+  console.log(findNode(grid, 3)); //    { node: 3, x: 36, y: 9 }
+  console.log(findNode(grid, 2026)); // { node: 2026, x: 26, y: 12 }
+};
 
 const testInput = `7-8
 6-9,8
@@ -155,8 +187,8 @@ const testInput = `7-8
 // const testOutput = getQ1Answer(testInput);
 // console.log("\n\n Test Output:", testOutput);
 
-const q1Output = getQ1Answer(data);
-console.log("\n\n Q1 Output:", q1Output);
+// const q1Output = getQ1Answer(data);
+// console.log("\n\n Q1 Output:", q1Output);
 
-// const q2Output = getQ2Answer(data);
-// console.log("\n\n Q2 Output:", q2Output);
+const q2Output = getQ2Answer(data);
+console.log("\n\n Q2 Output:", q2Output);
